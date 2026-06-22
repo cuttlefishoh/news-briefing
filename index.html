@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="뉴스브리핑">
+  <title>세계 뉴스 브리핑</title>
+  <style>
+    :root {
+      --eco: #00D4AA; --eco-bg: rgba(0,212,170,0.09); --eco-border: rgba(0,212,170,0.28);
+      --war: #FF4757; --war-bg: rgba(255,71,87,0.09); --war-border: rgba(255,71,87,0.28);
+      --bg: #0C0C0E; --surface: #111114; --border: #1e1e22;
+      --text: #EFEFEF; --muted: #555; --dim: #333;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html, body { height:100%; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding-top: calc(var(--safe-top) + 14px);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .header-row {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      padding: 0 20px 12px;
+    }
+    .brand { }
+    .live-row {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 10px; color: var(--war); font-weight: 700;
+      letter-spacing: 0.12em; margin-bottom: 3px;
+    }
+    .live-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--war);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    h1 { font-size: 19px; font-weight: 800; letter-spacing: -0.025em; }
+
+    /* Refresh */
+    #refreshBtn {
+      display: flex; align-items: center; gap: 5px;
+      background: transparent; border: 1px solid var(--dim);
+      color: var(--muted); border-radius: 8px;
+      padding: 7px 13px; font-size: 13px; font-family: inherit; cursor: pointer;
+      transition: border-color .2s, color .2s;
+    }
+    #refreshBtn:active { border-color: var(--eco); color: var(--eco); }
+    #refreshBtn.spinning #rIcon { display:inline-block; animation: spin .8s linear infinite; }
+
+    /* Tabs */
+    .tabs { display: flex; padding: 0 6px; }
+    .tab {
+      background: transparent; border: none;
+      border-bottom: 2px solid transparent;
+      padding: 9px 14px; font-size: 14px; font-weight: 500;
+      color: var(--muted); cursor: pointer; font-family: inherit;
+      transition: color .15s, border-color .15s;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .tab.eco-on { color: var(--eco); border-bottom-color: var(--eco); font-weight: 700; }
+    .tab.war-on { color: var(--war); border-bottom-color: var(--war); font-weight: 700; }
+    .count {
+      font-size: 10px; border-radius: 9px; padding: 2px 7px;
+      font-weight: 700; opacity: 0; transition: opacity .3s;
+    }
+    .count.show { opacity: 1; }
+
+    /* ── PULL INDICATOR ── */
+    #pullIndicator {
+      height: 0; overflow: hidden; display: flex;
+      align-items: center; justify-content: center;
+      font-size: 12px; color: var(--muted);
+      transition: height .2s;
+    }
+
+    /* ── CONTENT ── */
+    #content {
+      padding: 14px 18px;
+      max-width: 780px; margin: 0 auto;
+      padding-bottom: calc(var(--safe-bot) + 30px);
+    }
+
+    /* Hint */
+    .hint {
+      display: flex; align-items: center; gap: 10px;
+      background: #161625; border: 1px solid #2a2a50;
+      border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
+    }
+    .hint-icon { font-size: 20px; }
+    .hint-body { flex: 1; font-size: 12px; color: #999; line-height: 1.5; }
+    .hint-body b { color: #ccc; }
+    .hint-x { font-size: 16px; color: var(--muted); cursor: pointer; padding: 4px 4px 4px 8px; }
+
+    /* Meta line */
+    .meta { font-size: 11px; color: #3a3a3a; margin-bottom: 12px; }
+
+    /* Progress */
+    .prog-wrap { height: 2px; background: #1c1c1c; border-radius: 1px; overflow: hidden; margin-bottom: 8px; }
+    .prog-bar  { height: 100%; border-radius: 1px; width: 0; transition: width .35s ease; }
+    .prog-lbl  { font-size: 12px; color: #444; text-align: center; padding: 28px 0 12px; }
+
+    /* Card */
+    .card {
+      display: block; border-radius: 12px; padding: 15px 17px;
+      margin-bottom: 11px; text-decoration: none;
+      transition: transform .12s, opacity .12s;
+      border: 1px solid transparent;
+    }
+    .card:active { transform: scale(0.975); opacity: .85; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; }
+    .src-name { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .t-ago { font-size: 10px; color: var(--muted); }
+    .card-title { font-size: 14.5px; font-weight: 700; color: #EBEBEB; line-height: 1.45; margin-bottom: 5px; }
+    .card-desc  { font-size: 12px; color: #7a7a7a; line-height: 1.6; }
+
+    /* Empty */
+    .empty { text-align: center; padding: 60px 20px; color: #333; }
+    .empty .emo { font-size: 36px; margin-bottom: 12px; }
+    .empty .msg { font-size: 14px; }
+    .empty .sub { font-size: 12px; margin-top: 6px; color: #2a2a2a; }
+
+    /* Error banner */
+    .err-bar {
+      background: rgba(255,71,87,.12); border: 1px solid rgba(255,71,87,.25);
+      border-radius: 10px; padding: 10px 14px; font-size: 12px; color: #ff8a94;
+      margin-bottom: 12px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: calc(var(--safe-bot) + 24px); left: 50%;
+      transform: translateX(-50%) translateY(70px);
+      background: #252525; color: #ddd; padding: 9px 20px;
+      border-radius: 20px; font-size: 13px;
+      transition: transform .28s; z-index: 999;
+      white-space: nowrap; pointer-events: none;
+      box-shadow: 0 4px 20px rgba(0,0,0,.5);
+    }
+    .toast.on { transform: translateX(-50%) translateY(0); }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.25} }
+    @keyframes spin  { to{transform:rotate(360deg)} }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-row">
+    <div class="brand">
+      <div class="live-row"><span class="live-dot"></span>LIVE</div>
+      <h1>세계 뉴스 브리핑</h1>
+    </div>
+    <button id="refreshBtn" onclick="doRefresh()">
+      <span id="rIcon">↺</span> 새로고침
+    </button>
+  </div>
+  <div class="tabs">
+    <button class="tab eco-on" id="tab-eco" onclick="switchTab('eco')">
+      경제/금융
+      <span class="count" id="cnt-eco" style="background:rgba(0,212,170,.12);color:var(--eco)"></span>
+    </button>
+    <button class="tab" id="tab-war" onclick="switchTab('war')">
+      전쟁/분쟁
+      <span class="count" id="cnt-war" style="background:rgba(255,71,87,.12);color:var(--war)"></span>
+    </button>
+  </div>
+</div>
+
+<!-- PULL TO REFRESH -->
+<div id="pullIndicator">↓ 당겨서 새로고침</div>
+
+<!-- CONTENT -->
+<div id="content"></div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ────────────────────────────
+   CONFIG
+──────────────────────────── */
+const CATS = {
+  eco: {
+    label:'경제/금융', color:'var(--eco)', bg:'var(--eco-bg)', border:'var(--eco-border)',
+    tabCls:'eco-on',
+    sources:[
+      {name:'BBC Business', url:'http://feeds.bbci.co.uk/news/business/rss.xml'},
+      {name:'CNBC Markets', url:'https://www.cnbc.com/id/10000664/device/rss/rss.html'},
+    ]
+  },
+  war: {
+    label:'전쟁/분쟁', color:'var(--war)', bg:'var(--war-bg)', border:'var(--war-border)',
+    tabCls:'war-on',
+    sources:[
+      {name:'BBC World',   url:'http://feeds.bbci.co.uk/news/world/rss.xml'},
+      {name:'Al Jazeera',  url:'https://www.aljazeera.com/xml/rss/all.xml'},
+    ]
+  }
+};
+const CACHE_KEY='nbrf_v3', CACHE_TTL=28*60*1000;
+const R2J='https://api.rss2json.com/v1/api.json?rss_url=';
+const GT = q=>`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ko&dt=t&q=${encodeURIComponent(q)}`;
+
+/* ────────────────────────────
+   STATE
+──────────────────────────── */
+const S = {
+  tab:'eco',
+  data:{eco:[],war:[]},
+  busy:{eco:false,war:false},
+  done:{eco:false,war:false},
+  err:{eco:false,war:false},
+};
+
+/* ────────────────────────────
+   CACHE
+──────────────────────────── */
+function readCache(){
+  try{
+    const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'{}');
+    const now=Date.now();
+    ['eco','war'].forEach(k=>{
+      if(c[k]&&now-c[k].ts<CACHE_TTL){
+        S.data[k]=c[k].items; S.done[k]=true;
+      }
+    });
+  }catch(e){}
+}
+function writeCache(k,items){
+  try{
+    const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'{}');
+    c[k]={ts:Date.now(),items};
+    localStorage.setItem(CACHE_KEY,JSON.stringify(c));
+  }catch(e){}
+}
+function clearCache(k){
+  try{
+    const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'{}');
+    delete c[k]; localStorage.setItem(CACHE_KEY,JSON.stringify(c));
+  }catch(e){}
+}
+
+/* ────────────────────────────
+   RSS + TRANSLATE
+──────────────────────────── */
+async function fetchRSS(src){
+  const res=await fetch(R2J+encodeURIComponent(src.url),{signal:AbortSignal.timeout(8000)});
+  const j=await res.json();
+  return (j.items||[]).slice(0,6).map(it=>({
+    title:(it.title||'').trim(),
+    desc:(it.description||'').replace(/<[^>]+>/g,'').trim().slice(0,200),
+    link:it.link||'#',
+    date:it.pubDate||'',
+    src:src.name,
+  }));
+}
+
+async function tr(text){
+  if(!text) return text;
+  try{
+    const r=await fetch(GT(text),{signal:AbortSignal.timeout(6000)});
+    const d=await r.json();
+    return d[0].map(x=>x[0]).join('').trim()||text;
+  }catch(e){ return text; }
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+async function loadCat(k){
+  if(S.busy[k]) return;
+  S.busy[k]=true; S.err[k]=false;
+  if(S.data[k].length===0) render();   // show spinner immediately
+
+  try{
+    // Fetch all RSS sources
+    let items=[];
+    for(const src of CATS[k].sources){
+      try{ items=items.concat(await fetchRSS(src)); }
+      catch(e){ console.warn(src.name,'RSS error',e); }
+    }
+    items=items.slice(0,10);
+    if(items.length===0) throw new Error('empty');
+
+    setProgress(k,25,'번역 준비 중...');
+
+    // Translate sequentially to avoid rate limiting
+    const out=[];
+    for(let i=0;i<items.length;i++){
+      const it=items[i];
+      const [tKo,dKo]=await Promise.all([tr(it.title), tr(it.desc)]);
+      out.push({...it,titleKo:tKo,descKo:dKo});
+      setProgress(k, 25+Math.round(((i+1)/items.length)*70), `번역 중 ${i+1}/${items.length}`);
+      if(i<items.length-1) await sleep(120);
+    }
+
+    S.data[k]=out; S.done[k]=true;
+    writeCache(k,out);
+  }catch(e){
+    S.err[k]=true;
+    if(S.data[k].length===0) toast('뉴스를 불러오지 못했어요 😥');
+  }
+
+  S.busy[k]=false;
+  updateBadge(k);
+  if(S.tab===k) render();
+}
+
+/* ────────────────────────────
+   PROGRESS (only for current tab while spinner shows)
+──────────────────────────── */
+function setProgress(k,pct,lbl){
+  if(S.tab!==k) return;
+  const b=document.getElementById('pbar');
+  const l=document.getElementById('plbl');
+  if(b) b.style.width=pct+'%';
+  if(l) l.textContent=lbl;
+}
+
+/* ────────────────────────────
+   RENDER
+──────────────────────────── */
+function timeAgo(s){
+  if(!s) return '';
+  const d=Date.now()-new Date(s).getTime();
+  if(isNaN(d)) return '';
+  const h=Math.floor(d/3600000), m=Math.floor(d/60000);
+  if(h>48) return Math.floor(h/24)+'일 전';
+  if(h>0)  return h+'시간 전';
+  if(m>0)  return m+'분 전';
+  return '방금';
+}
+
+function cardHTML(it,cfg){
+  return `<a class="card" href="${it.link}" target="_blank"
+    style="background:${cfg.bg};border-color:${cfg.border}">
+    <div class="card-top">
+      <span class="src-name" style="color:${cfg.color}">${it.src}</span>
+      <span class="t-ago">${timeAgo(it.date)}</span>
+    </div>
+    <p class="card-title">${it.titleKo||it.title}</p>
+    ${it.descKo?`<p class="card-desc">${it.descKo}</p>`:''}
+  </a>`;
+}
+
+function updateBadge(k){
+  const el=document.getElementById('cnt-'+k);
+  const n=S.data[k].length;
+  el.textContent=n||'';
+  el.classList.toggle('show',n>0);
+}
+
+function render(){
+  const k=S.tab, cfg=CATS[k];
+
+  // Tab highlight
+  ['eco','war'].forEach(t=>{
+    const el=document.getElementById('tab-'+t);
+    el.className='tab'+(S.tab===t?' '+CATS[t].tabCls:'');
+  });
+  updateBadge('eco'); updateBadge('war');
+
+  // Refresh btn state
+  document.getElementById('refreshBtn').classList.toggle('spinning', S.busy[k]);
+
+  const el=document.getElementById('content');
+  const items=S.data[k];
+
+  // Loading spinner (no cache)
+  if(S.busy[k]&&items.length===0){
+    el.innerHTML=`
+      <div style="padding:36px 0">
+        <div class="prog-wrap"><div class="prog-bar" id="pbar" style="background:${cfg.color}"></div></div>
+        <p class="prog-lbl" id="plbl">뉴스 불러오는 중…</p>
+      </div>`;
+    return;
+  }
+
+  // Empty + not loading
+  if(!S.busy[k]&&items.length===0){
+    el.innerHTML=`<div class="empty">
+      <div class="emo">📡</div>
+      <div class="msg">뉴스를 불러올 수 없어요</div>
+      <div class="sub">새로고침을 눌러주세요</div>
+    </div>`;
+    return;
+  }
+
+  // Last update time
+  let lastUp='';
+  try{
+    const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'{}');
+    if(c[k]) lastUp=new Date(c[k].ts).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+  }catch(e){}
+
+  // Hint banner
+  const hint=!localStorage.getItem('h_gone')?`
+    <div class="hint">
+      <span class="hint-icon">📱</span>
+      <div class="hint-body">Safari <b>공유 버튼 → 홈 화면에 추가</b>하면 앱처럼 바탕화면에서 바로 열려요</div>
+      <span class="hint-x" onclick="dismissHint()">✕</span>
+    </div>`:'';
+
+  // Error banner (if failed but have stale data)
+  const errBar=S.err[k]?`<div class="err-bar">⚠️ 업데이트 실패 — 캐시된 뉴스를 표시합니다</div>`:'';
+
+  el.innerHTML=`
+    ${hint}
+    ${errBar}
+    <p class="meta">${lastUp?'업데이트: '+lastUp+' · ':''}번역: Google Translate${S.busy[k]?' · 백그라운드 갱신 중…':''}</p>
+    ${items.map(it=>cardHTML(it,cfg)).join('')}
+  `;
+}
+
+function dismissHint(){
+  localStorage.setItem('h_gone','1');
+  render();
+}
+
+/* ────────────────────────────
+   CONTROLS
+──────────────────────────── */
+function switchTab(k){
+  S.tab=k; render();
+  if(!S.done[k]&&!S.busy[k]) loadCat(k);
+}
+
+function doRefresh(){
+  const k=S.tab;
+  S.done[k]=false; S.data[k]=[]; clearCache(k);
+  loadCat(k);
+}
+
+/* ────────────────────────────
+   PULL TO REFRESH (touch)
+──────────────────────────── */
+let ptStart=0, ptActive=false;
+document.addEventListener('touchstart',e=>{
+  if(window.scrollY===0) { ptStart=e.touches[0].clientY; ptActive=true; }
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+  if(!ptActive) return;
+  const dy=e.touches[0].clientY-ptStart;
+  if(dy>0&&dy<80){
+    const pi=document.getElementById('pullIndicator');
+    pi.style.height=Math.min(dy,50)+'px';
+  }
+},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(!ptActive) return;
+  const dy=e.changedTouches[0].clientY-ptStart;
+  document.getElementById('pullIndicator').style.height='0';
+  if(dy>55) doRefresh();
+  ptActive=false;
+},{passive:true});
+
+/* ────────────────────────────
+   TOAST
+──────────────────────────── */
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('on');
+  setTimeout(()=>el.classList.remove('on'),3000);
+}
+
+/* ────────────────────────────
+   BOOT
+──────────────────────────── */
+readCache();
+render();
+// Load both categories on startup; war is delayed slightly
+loadCat('eco');
+setTimeout(()=>loadCat('war'),1800);
+</script>
+</body>
+</html>
